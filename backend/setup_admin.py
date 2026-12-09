@@ -1,7 +1,7 @@
 from pathlib import Path
 from getpass import getpass
 import os
-from auth import hash_password
+from backend.auth import hash_password
 
 path = Path(os.getenv('STORE_ADMIN_HASH_FILE', str(Path.home()/'.storemysecret-admin-hash')))
 password = getpass('New admin password (at least 16 characters): ')

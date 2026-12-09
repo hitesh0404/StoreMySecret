@@ -2,7 +2,7 @@ import hashlib
 import secrets
 import hmac
 from fastapi import HTTPException
-from database import get_db
+from backend.database import get_db
 
 ITERATIONS = 600_000
 

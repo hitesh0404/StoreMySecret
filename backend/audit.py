@@ -1,6 +1,6 @@
 from contextlib import contextmanager
 from fastapi import HTTPException
-from database import get_db
+from backend.database import get_db
 
 # Never pass request bodies, passwords, token contents or headers here.
 def log_event(action, status, username=None, data_name=None):

@@ -6,9 +6,9 @@ from urllib.parse import parse_qs
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from database import get_db
-from auth import verify_password
-from audit import audit, log_event
+from backend.database import get_db
+from backend.auth import verify_password
+from backend.audit import audit, log_event
 
 router = APIRouter(prefix='/admin', include_in_schema=False)
 basic = HTTPBasic(auto_error=False)
