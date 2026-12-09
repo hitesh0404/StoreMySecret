@@ -1,20 +1,32 @@
 import os
+import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'backend'))
-TEMP = tempfile.TemporaryDirectory()
-os.environ['DB_PATH']=str(Path(TEMP.name)/'test.db')
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient
-from auth import hash_password
-from database import get_db
-from main import app
+from backend.auth import hash_password
+from backend import database
+from backend.database import get_db
+from backend.main import app
 
 class ExamTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        db_patch = patch.object(database, 'DB_PATH', Path(temp.name)/'test.db')
+        db_patch.start()
+        self.addCleanup(db_patch.stop)
+        env_patch = patch.dict(os.environ)
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
+
     def test_exam_flow(self):
+        os.environ['STORE_ADMIN_ORIGIN']='https://testserver'
         os.environ['STORE_ADMIN_PASSWORD_HASH']=hash_password('test-admin-password-123')
         with TestClient(app, base_url='https://testserver') as client:
             a={'username':'alice','password':'alice-test-123'}
@@ -47,7 +59,8 @@ class ExamTest(unittest.TestCase):
             with get_db() as conn:
                 record_id=conn.execute("SELECT id FROM user_data WHERE name='token'").fetchone()[0]
             self.assertEqual(client.post('/admin/reveal',auth=admin,data={'record_id':record_id}).status_code,403)
-            reveal=client.post('/admin/reveal',auth=admin,data={'record_id':record_id},headers={'Origin':'https://testserver'})
+            csrf=re.search(r'name="csrf-token" content="([^"]+)"',dashboard.text).group(1)
+            reveal=client.post('/admin/reveal',auth=admin,json={'record_id':record_id},headers={'Origin':'https://testserver','X-CSRF-Token':csrf})
             self.assertEqual(reveal.status_code,200)
             self.assertIn('z'*200,reveal.text)
             with get_db() as conn:

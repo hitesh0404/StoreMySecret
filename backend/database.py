@@ -23,6 +23,11 @@ def get_db():
 def init_db():
     with get_db() as conn:
         conn.executescript('''
+        CREATE TABLE IF NOT EXISTS portal_settings (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          is_open INTEGER NOT NULL CHECK (is_open IN (0, 1))
+        );
+        INSERT OR IGNORE INTO portal_settings (id, is_open) VALUES (1, 1);
         CREATE TABLE IF NOT EXISTS users (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           username TEXT UNIQUE NOT NULL,
@@ -43,3 +48,9 @@ def init_db():
           status INTEGER NOT NULL
         );
         ''')
+
+
+def portal_is_open():
+    with get_db() as conn:
+        row = conn.execute('SELECT is_open FROM portal_settings WHERE id=1').fetchone()
+    return row is not None and bool(row['is_open'])

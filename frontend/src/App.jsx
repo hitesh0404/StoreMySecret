@@ -212,7 +212,7 @@ export default function App() {
             </button>
           ))}
 
-          <button className="secondary" onClick={newRecord} disabled={busy}>
+          <button className="secondary" onClick={newRecord} disabled={busy || records.length >= 2}>
             + New Data
           </button>
         </aside>
@@ -226,25 +226,29 @@ export default function App() {
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="project_notes"
+              placeholder="gemini_token"
               pattern="[a-zA-Z0-9_-]+"
               maxLength={100}
               disabled={editing || busy}
               required
             />
 
-            <label>Data Content</label>
+            <label>Token (1–200 characters)</label>
 
-            <textarea
-              rows={10}
+            <input
+              type="text"
+              maxLength={200}
+              pattern={String.raw`[A-Za-z0-9._~+\/=\-]+`}
               value={data}
               onChange={(e) => setData(e.target.value)}
-              placeholder="Write your data here..."
+              placeholder="Paste a single-line API token"
               disabled={busy}
               required
             />
 
-            <button type="submit" disabled={busy}>
+            <small>Up to 2 tokens per user. Letters, digits, . _ ~ + / = - only.</small>
+
+            <button type="submit" disabled={busy || (!editing && records.length >= 2) || name === "list"}>
               {editing ? "Update Data" : "Save Data"}
             </button>
           </form>

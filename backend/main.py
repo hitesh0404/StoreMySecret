@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, Path as ApiPath, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, PlainTextResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from backend.database import get_db, init_db
+from backend.database import get_db, init_db, portal_is_open
 from backend.auth import hash_password, authenticate
 from backend.models import Credentials, RegisterRequest, CreateData, UpdateData, NAME_PATTERN, MAX_SECRETS, valid_token
 from backend.audit import audit, log_event
@@ -24,6 +24,14 @@ app.include_router(admin_router)
 
 @app.middleware('http')
 async def no_cache(request: Request, call_next):
+    # Gate candidate API requests, including the legacy /{name} retrieval contract.
+    # Requests already in flight may finish when the administrator closes the portal.
+    path = request.url.path
+    is_admin = ((path in ('/admin', '/admin/') and request.method == 'GET')
+                or path in ('/admin/reveal', '/admin/portal'))
+    if not is_admin and (path == '/' or path.startswith('/api/') or request.method != 'GET'):
+        if not portal_is_open():
+            return JSONResponse(status_code=503, content={'detail': 'The candidate portal is closed by the administrator. Please try again later.'}, headers={'Cache-Control': 'no-store', 'Retry-After': '60'})
     response = await call_next(request)
     if request.method != 'GET' or request.url.path.startswith('/admin'):
         response.headers['Cache-Control'] = 'no-store'
