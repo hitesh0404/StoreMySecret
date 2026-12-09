@@ -9,9 +9,24 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from backend.database import get_db
 from backend.auth import verify_password
 from backend.audit import audit, log_event
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 router = APIRouter(prefix='/admin', include_in_schema=False)
 basic = HTTPBasic(auto_error=False)
+
+def format_ist(timestamp):
+
+    if not timestamp:
+        return ""
+
+    dt = datetime.fromisoformat(
+        timestamp.replace("Z", "+00:00")
+    )
+
+    return dt.astimezone(
+        ZoneInfo("Asia/Kolkata")
+    ).strftime("%d-%m-%Y %I:%M:%S %p IST")
 
 def admin_credentials():
     # Optional file outside Git; same config works on PythonAnywhere and Docker.
@@ -60,7 +75,13 @@ def dashboard(offset: int = 0, administrator: str = Depends(require_admin)):
             logs = conn.execute('SELECT * FROM activity_log ORDER BY id DESC LIMIT 101 OFFSET ?', (offset,)).fetchall()
     user_rows = ''.join('<tr>'+cell(r['username'])+cell(r['count'])+'</tr>' for r in users)
     token_rows = ''.join('<tr>'+cell(r['username'])+cell(r['name'])+cell(r['size'])+'<td><form method="post" action="/admin/reveal"><input type="hidden" name="record_id" value="'+str(r['id'])+'"><button>Reveal</button></form></td></tr>' for r in records)
-    log_rows = ''.join('<tr>'+''.join(cell(r[k]) for k in ('created_at','username','action','data_name','status'))+'</tr>' for r in logs[:100])
+    log_rows = ''.join(
+    '<tr>' + ''.join(
+        cell(format_ist(r[k]) if k == 'created_at' else r[k])
+        for k in ('created_at', 'username', 'action', 'data_name', 'status')
+    ) + '</tr>'
+    for r in logs[:100]
+    )
     nav = (f'<a href="/admin?offset={max(0, offset-100)}">Newer</a> ' if offset else '') + (f'<a href="/admin?offset={offset+100}">Older</a>' if len(logs)>100 else '')
     return page('Exam administration', f'''<h1>StoreMySecret / Exam administration</h1><p>Registered users: {len(users)} · Stored records: {len(records)}</p><p>Token values are hidden until explicitly revealed. Reveals are audited.</p>
     <h2>Users</h2><div class="scroll"><table><tr><th>Username</th><th>Records</th></tr>{user_rows}</table></div>
