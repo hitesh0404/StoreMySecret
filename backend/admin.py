@@ -57,7 +57,7 @@ CSS = '''body{font:15px system-ui,sans-serif;max-width:1200px;margin:32px auto;p
 def page(title, body):
     return HTMLResponse(f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(title)}</title><style>{CSS}</style><body>{body}</body></html>', headers={
         'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'X-Frame-Options':'DENY',
-        'Referrer-Policy':'no-referrer', 'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+        'Referrer-Policy':'same-origin', 'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     })
 
 def cell(x):
@@ -86,28 +86,26 @@ def dashboard(offset: int = 0, administrator: str = Depends(require_admin)):
     return page('Exam administration', f'''<h1>StoreMySecret / Exam administration</h1><p>Registered users: {len(users)} · Stored records: {len(records)}</p><p>Token values are hidden until explicitly revealed. Reveals are audited.</p>
     <h2>Users</h2><div class="scroll"><table><tr><th>Username</th><th>Records</th></tr>{user_rows}</table></div>
     <h2>Stored tokens</h2><div class="scroll"><table><tr><th>Username</th><th>Name</th><th>Characters</th><th>Value</th></tr>{token_rows}</table></div>
-    <h2>Activity log (UTC)</h2><p>Username on failed requests is the submitted identifier, not proof of identity.</p><div class="scroll"><table><tr><th>Time</th><th>Username</th><th>Action</th><th>Data name</th><th>HTTP status</th></tr>{log_rows}</table></div>{nav}''')
+    <h2>Activity log (IST)</h2><p>Username on failed requests is the submitted identifier, not proof of identity.</p><div class="scroll"><table><tr><th>Time</th><th>Username</th><th>Action</th><th>Data name</th><th>HTTP status</th></tr>{log_rows}</table></div>{nav}''')
 
 @router.post('/reveal', response_class=HTMLResponse)
 async def reveal(request: Request, administrator: str = Depends(require_admin)):
     # Only accept same-origin browser submissions. No secret is sent by GET.
-    origin = request.headers.get('origin')
-    host = request.headers.get('host', '')
-    if origin not in ('https://' + host, 'http://' + host):
-        log_event('admin_reveal_blocked', 403, administrator)
-        raise HTTPException(403, 'Same-origin form required')
-    body = await request.body()
-    try:
-        record_id = int(parse_qs(body.decode())['record_id'][0])
-        if record_id < 1:
-            raise ValueError
-    except (KeyError, ValueError, IndexError):
-        raise HTTPException(400, 'Invalid record')
-    with get_db() as conn:
-        record = conn.execute('SELECT u.username,d.name,d.content FROM user_data d JOIN users u ON u.id=d.user_id WHERE d.id=?', (record_id,)).fetchone()
-    if not record:
-        log_event('admin_reveal', 404, administrator)
-        raise HTTPException(404, 'Record not found')
-    # The id of the revealed record and owner are included, not its contents.
-    log_event(f'admin_reveal_record_{record_id}', 200, administrator, record['name'])
-    return page('Token review', f'<h1>Token review</h1><p>Owner: {escape(record["username"])} · Name: {escape(record["name"])}</p><pre>{escape(record["content"])}</pre><p><a href="/admin">Return to dashboard</a></p>')
+    origin = request.headers.get("origin")
+
+    allowed_origin = os.getenv(
+        "STORE_ADMIN_ORIGIN",
+        "https://hitesh0404.pythonanywhere.com"
+    )
+
+    if origin != allowed_origin:
+        log_event(
+            "admin_reveal_blocked",
+            403,
+            administrator
+        )
+
+        raise HTTPException(
+            403,
+            "Same-origin form required"
+        )
