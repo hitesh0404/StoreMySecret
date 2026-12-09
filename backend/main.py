@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, PlainTextResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from backend.database import get_db, init_db
-from auth import hash_password, authenticate
+from backend.auth import hash_password, authenticate
 from backend.models import Credentials, RegisterRequest, CreateData, UpdateData, NAME_PATTERN, MAX_SECRETS, valid_token
 from backend.audit import audit, log_event
 from backend.admin import router as admin_router
